@@ -1,0 +1,51 @@
+name: Android Build
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build debug APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # Opsional: simpan google-services.json sebagai secret repository
+      # (Settings → Secrets and variables → Actions → GOOGLE_SERVICES_JSON,
+      # isi dengan seluruh isi file). Tanpa secret pun build tetap jalan.
+      - name: Restore google-services.json from secret (optional)
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            echo "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            echo "google-services.json dipulihkan dari secret."
+          else
+            echo "Secret tidak ada — build tanpa Firebase."
+          fi
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Build debug APK
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: notaku-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
