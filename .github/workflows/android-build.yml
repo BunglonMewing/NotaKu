@@ -23,20 +23,6 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      # Opsional: simpan google-services.json sebagai secret repository
-      # (Settings → Secrets and variables → Actions → GOOGLE_SERVICES_JSON,
-      # isi dengan seluruh isi file). Tanpa secret pun build tetap jalan.
-      - name: Restore google-services.json from secret (optional)
-        run: |
-          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
-            echo "$GOOGLE_SERVICES_JSON" > app/google-services.json
-            echo "google-services.json dipulihkan dari secret."
-          else
-            echo "Secret tidak ada — build tanpa Firebase."
-          fi
-        env:
-          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
-
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 

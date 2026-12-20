@@ -13,21 +13,36 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChatBubble
+import androidx.compose.material.icons.filled.Notes
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.notaku.ui.ChatScreen
+import com.example.notaku.ui.ChatViewModel
 import com.example.notaku.ui.EditorScreen
-import com.example.notaku.ui.HomeScreen
-import com.example.notaku.ui.HomeViewModel
-import com.example.notaku.ui.SyncScreen
+import com.example.notaku.ui.NotesScreen
+import com.example.notaku.ui.NotesViewModel
 import com.example.notaku.ui.theme.NotaKuTheme
 
-sealed interface Screen {
-    data object Home : Screen
-    data class Editor(val noteId: String?) : Screen
-    data object Sync : Screen
+/** Tujuan navigasi aplikasi. */
+sealed interface Destination {
+    data object Notes : Destination
+    data object Chat : Destination
+    data class Editor(val noteId: String?) : Destination
 }
 
 class MainActivity : ComponentActivity() {
@@ -36,38 +51,78 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             NotaKuTheme {
-                val homeViewModel: HomeViewModel = viewModel()
-                var screen by remember { mutableStateOf<Screen>(Screen.Home) }
+                val notesViewModel: NotesViewModel = viewModel()
+                val chatViewModel: ChatViewModel = viewModel()
+                var destination by remember { mutableStateOf<Destination>(Destination.Notes) }
 
-                BackHandler(enabled = screen != Screen.Home) { screen = Screen.Home }
+                // Tombol kembali dari editor pulang ke tab catatan.
+                BackHandler(enabled = destination is Destination.Editor) {
+                    destination = Destination.Notes
+                }
 
-                // Navigasi antar layar dengan transisi slide + fade.
-                AnimatedContent(
-                    targetState = screen,
-                    label = "nav",
-                    transitionSpec = {
-                        if (targetState != Screen.Home) {
-                            // masuk: layar baru meluncur dari kanan
-                            (slideInHorizontally(tween(320)) { it } + fadeIn(tween(320)))
-                                .togetherWith(slideOutHorizontally(tween(320)) { -it / 4 } + fadeOut(tween(320)))
-                        } else {
-                            // kembali: layar lama meluncur ke kanan
-                            (slideInHorizontally(tween(320)) { -it / 4 } + fadeIn(tween(320)))
-                                .togetherWith(slideOutHorizontally(tween(320)) { it } + fadeOut(tween(320)))
-                        }.using(SizeTransform(clip = false))
+                Scaffold(
+                    bottomBar = {
+                        // Navigasi hanya menampilkan tab yang benar-benar ada.
+                        if (destination !is Destination.Editor) {
+                            NavigationBar {
+                                Tab(
+                                    selected = destination == Destination.Notes,
+                                    icon = Icons.Filled.Notes,
+                                    label = "Catatan",
+                                    onClick = { destination = Destination.Notes },
+                                )
+                                Tab(
+                                    selected = destination == Destination.Chat,
+                                    icon = Icons.Filled.ChatBubble,
+                                    label = "Chat",
+                                    onClick = { destination = Destination.Chat },
+                                )
+                            }
+                        }
                     },
-                ) { target ->
-                    when (target) {
-                        Screen.Home -> HomeScreen(
-                            viewModel = homeViewModel,
-                            onOpenNote = { id -> screen = Screen.Editor(id) },
-                            onSync = { screen = Screen.Sync },
-                        )
-                        is Screen.Editor -> EditorScreen(noteId = target.noteId, onBack = { screen = Screen.Home })
-                        Screen.Sync -> SyncScreen(onBack = { screen = Screen.Home })
+                ) { padding ->
+                    AnimatedContent(
+                        targetState = destination,
+                        label = "nav",
+                        transitionSpec = {
+                            if (targetState is Destination.Editor) {
+                                (slideInHorizontally(tween(320)) { it } + fadeIn(tween(320)))
+                                    .togetherWith(slideOutHorizontally(tween(320)) { -it / 4 } + fadeOut(tween(320)))
+                            } else {
+                                fadeIn(tween(220)).togetherWith(fadeOut(tween(220)))
+                            }.using(SizeTransform(clip = false))
+                        },
+                        modifier = Modifier.padding(padding),
+                    ) { target ->
+                        when (target) {
+                            Destination.Notes -> NotesScreen(
+                                viewModel = notesViewModel,
+                                onOpenNote = { id -> destination = Destination.Editor(id) },
+                            )
+                            Destination.Chat -> ChatScreen(viewModel = chatViewModel)
+                            is Destination.Editor -> EditorScreen(
+                                noteId = target.noteId,
+                                onBack = { destination = Destination.Notes },
+                            )
+                        }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun RowScope.Tab(
+    selected: Boolean,
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+) {
+    NavigationBarItem(
+        selected = selected,
+        onClick = onClick,
+        icon = { Icon(icon, contentDescription = label) },
+        label = { Text(label) },
+    )
 }

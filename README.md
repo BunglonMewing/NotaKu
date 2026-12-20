@@ -1,81 +1,51 @@
-# NotaKu — Catatan ala Keep dengan Jetpack Compose Material 3
+# NotaKu
 
-Aplikasi catatan Android penuh animasi: kartu warna-warni, checklist, tag, pin,
-arsip, sampah, pencarian, dan sinkronisasi ke **Cloud Firestore**.
+Aplikasi catatan pribadi dengan **chatbot** sebagai keunggulannya.
+Sepenuhnya **offline** untuk catatan: semua data tersimpan di file lokal
+perangkat, tidak ada koneksi cloud sama sekali. Chatbot memakai internet
+hanya saat kamu bertanya.
 
 ## Fitur
 
-- 🎨 Kartu catatan dengan 8 pilihan warna + tampilan grid / list (morphing animasi)
-- 📌 Pin, 🏷 tag, 🔍 pencarian instan
-- ☑ Mode teks atau checklist
-- 📦 Arsip & 🗑 sampah (pulihkan / hapus permanen)
-- ✨ Animasi: kartu muncul berurutan (staggered), transisi layar slide+fade,
-  FAB yang berubah jadi tombol "Batal", palet warna dengan skala animasi
-- 🌗 Material You (dynamic color) di Android 12+, fallback palet ungu-biru
-- ☁ Upload ke Firestore: per catatan, semua sekaligus, atau tarik dari cloud
-- 💾 Catatan tersimpan otomatis di file lokal (`filesDir/notes.json`)
+- Catatan warna-warni (7 palet) + tampilan grid / daftar
+- Pin, tag, pencarian, arsip, dan sampah (pulihkan / hapus permanen)
+- Mode teks atau checklist dengan animasi masuk tiap item
+- **Teman Ngobrol**: chatbot yang menjawab lewat API NexaDev, lengkap dengan
+  saran pertanyaan saat kosong, indikator mengetik, dan tombol coba lagi saat gagal
+- Navigasi bawah dua tab (Catatan, Chat) dengan transisi animasi
+- Tema hangat ala jurnal, mendukung mode terang dan gelap
 
 ## Menjalankan
 
-1. Buka folder ini di **Android Studio** (Koala 2024.1 atau lebih baru, JDK 17).
-2. Siapkan Firebase:
-   - Buka <https://console.firebase.google.com>, buat project.
-   - Aktifkan **Firestore Database** (mode tes cukup untuk coba-coba).
-   - Project settings → *Your apps* → tambah **Android app** dengan package
-     `com.example.notaku`, unduh `google-services.json`, letakkan di folder `app/`.
-   - Sync ulang Gradle — plugin google-services otomatis aktif jika file ada.
+1. Buka folder ini di Android Studio (Koala / Ladybug, JDK 17).
+2. Biarkan Gradle sync selesai (AGP 8.6, Kotlin 2.0, Compose BOM 2024.09).
 3. Jalankan di emulator / perangkat (min SDK 24).
 
-Tanpa `google-services.json` aplikasi tetap berjalan penuh (data lokal),
-hanya tombol sinkronisasi yang akan menampilkan pesan error konfigurasi.
-
-## Aturan Firestore (mode tes)
-
-Untuk produksi, ganti aturan keamanan, misalnya:
-
-```
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /notes/{noteId} {
-      allow read, write: if request.auth != null;
-    }
-  }
-}
-```
-
-(dan tambahkan Firebase Auth). Mode tes akan kedaluwarsa — jangan dipakai permanen.
+Chatbot langsung bekerja tanpa konfigurasi apa pun; catatan tidak butuh
+pengaturan sama sekali karena offline.
 
 ## Struktur
 
 ```
 app/src/main/java/com/example/notaku/
 ├── NotaKuApp.kt            # Application: inisialisasi NoteStore
-├── MainActivity.kt         # Activity + navigasi AnimatedContent
+├── MainActivity.kt         # Activity + navigasi dua tab + editor
 ├── data/
-│   ├── Note.kt             # Model + serialisasi map Firestore
-│   ├── NoteStore.kt        # Penyimpanan lokal (JSON file + StateFlow)
-│   └── FirestoreSync.kt    # push / pull / test koneksi
+│   ├── Note.kt             # Model catatan + item checklist
+│   ├── NoteStore.kt        # Penyimpanan offline (JSON file + StateFlow)
+│   ├── ChatMessage.kt      # Model pesan chat
+│   └── ChatApi.kt          # Klien GET ke api.nexadev.my.id/ai/deepsek
 └── ui/
-    ├── theme/Theme.kt      # Material You + palet warna kartu
-    ├── HomeViewModel.kt    # State filter, pencarian, layout
-    ├── HomeScreen.kt       # Grid kartu, chips, pencarian, FAB
-    ├── EditorScreen.kt     # Editor penuh animasi
-    └── SyncScreen.kt       # Sinkronisasi Firestore
+    ├── theme/Theme.kt      # Palet jurnal hangat + warna kartu
+    ├── NotesViewModel.kt   # State filter, pencarian, layout
+    ├── NotesScreen.kt      # Daftar kartu, chips, pencarian
+    ├── EditorScreen.kt     # Editor catatan penuh animasi
+    ├── ChatViewModel.kt    # State percakapan + kirim / coba lagi
+    └── ChatScreen.kt       # Bubble chat + saran + indikator
 ```
 
-## Catatan build
+## CI, GitHub Actions
 
-- Gradle wrapper lengkap disertakan (`gradlew`, `gradlew.bat`,
-  `gradle/wrapper/gradle-wrapper.jar`) — tinggal `./gradlew assembleDebug`.
-- Kompile dengan Kotlin 2.0 + Compose compiler plugin, AGP 8.6, compileSdk 35.
-
-## CI — GitHub Actions
-
-Workflow [.github/workflows/android-build.yml](.github/workflows/android-build.yml)
-otomatis build APK debug setiap push / pull request ke `main` dan mengunggah
-artefaknya (tab *Actions* di GitHub).
-
-Agar build CI ikut mengaktifkan Firebase, simpan isi `google-services.json`
-sebagai secret repository bernama `GOOGLE_SERVICES_JSON`
-(Settings → Secrets and variables → Actions). Tanpa secret pun build tetap sukses.
+Workflow `.github/workflows/android-build.yml` otomatis membangun APK debug
+setiap push / pull request ke `main` dan mengunggah artefaknya di tab Actions.
+Tidak perlu secret apa pun karena aplikasi offline.

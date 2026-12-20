@@ -11,51 +11,67 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
-/* Palet fallback (Material You hanya tersedia di Android 12+). */
+/*
+ * Identitas visual "warm journal": terakota/amber di atas permukaan krem,
+ * seperti buku catatan kertas. Dipilih supaya aplikasi terasa seperti jurnal
+ * pribadi, bukan aplikasi generik biru-ungu.
+ */
+
+private val Terracotta = Color(0xFFB15A38)
+private val TerracottaDark = Color(0xFF8A4227)
+private val Cream = Color(0xFFFAF5EC)
+private val InkDark = Color(0xFF241C15)
+private val PaperDark = Color(0xFF161210)
+
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF5B4E9F),
+    primary = Terracotta,
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFE4DFFF),
-    onPrimaryContainer = Color(0xFF19114B),
-    secondary = Color(0xFF5D5C80),
-    secondaryContainer = Color(0xFFE2E0FF),
-    onSecondaryContainer = Color(0xFF1A1A38),
-    tertiary = Color(0xFF7A5368),
-    background = Color(0xFFFCF9FF),
-    surface = Color(0xFFFCF9FF),
-    surfaceVariant = Color(0xFFE7E0EC),
-    onBackground = Color(0xFF1C1B20),
-    onSurface = Color(0xFF1C1B20),
+    primaryContainer = Color(0xFFF3D9CC),
+    onPrimaryContainer = Color(0xFF3D1505),
+    secondary = Color(0xFF7A6152),
+    secondaryContainer = Color(0xFFE9D8CB),
+    onSecondaryContainer = Color(0xFF2E1F15),
+    tertiary = Color(0xFF6E5F2E),
+    tertiaryContainer = Color(0xFFEFE3B4),
+    background = Cream,
+    surface = Cream,
+    surfaceVariant = Color(0xFFEFE4D4),
+    onBackground = InkDark,
+    onSurface = InkDark,
+    onSurfaceVariant = Color(0xFF57493C),
+    outline = Color(0xFFCBB79F),
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFFC7BFFF),
-    onPrimary = Color(0xFF2D2270),
-    primaryContainer = Color(0xFF443A85),
-    onPrimaryContainer = Color(0xFFE4DFFF),
-    secondary = Color(0xFFC6C4E8),
-    onSecondary = Color(0xFF2F2E4A),
-    secondaryContainer = Color(0xFF454463),
-    onSecondaryContainer = Color(0xFFE2E0FF),
-    tertiary = Color(0xFFE8B8CE),
-    background = Color(0xFF141318),
-    surface = Color(0xFF141318),
-    surfaceVariant = Color(0xFF49454F),
-    onBackground = Color(0xFFE6E1E9),
-    onSurface = Color(0xFFE6E1E9),
+    primary = Color(0xFFE89B72),
+    onPrimary = Color(0xFF451A06),
+    primaryContainer = TerracottaDark,
+    onPrimaryContainer = Color(0xFFF3D9CC),
+    secondary = Color(0xFFD3B9A8),
+    secondaryContainer = Color(0xFF4A3A2E),
+    onSecondaryContainer = Color(0xFFE9D8CB),
+    tertiary = Color(0xFFD8CA8B),
+    tertiaryContainer = Color(0xFF4F4520),
+    background = PaperDark,
+    surface = PaperDark,
+    surfaceVariant = Color(0xFF2C2521),
+    onBackground = Color(0xFFF1E6D8),
+    onSurface = Color(0xFFF1E6D8),
+    onSurfaceVariant = Color(0xFFC3B4A3),
+    outline = Color(0xFF5C4E41),
 )
 
 /** Palet warna kartu catatan: (terang, gelap). Index -1 = warna permukaan default. */
 data class CardPalette(val light: Color, val dark: Color)
 
 val CardPalettes = listOf(
-    CardPalette(Color(0xFFFDF4B3), Color(0xFF4E4A27)), // kuning
-    CardPalette(Color(0xFFCBE9CC), Color(0xFF2A4630)), // hijau
-    CardPalette(Color(0xFFCDE3FF), Color(0xFF28435F)), // biru
-    CardPalette(Color(0xFFF9DCEC), Color(0xFF4E3344)), // pink
-    CardPalette(Color(0xFFE4DCFF), Color(0xFF3D3360)), // ungu
-    CardPalette(Color(0xFFFFE0C2), Color(0xFF4F3D28)), // oranye
-    CardPalette(Color(0xFFC5EFE9), Color(0xFF224742)), // tosca
+    CardPalette(Color(0xFFF7E4B8), Color(0xFF4A3A1B)), // kuning madu
+    CardPalette(Color(0xFFD9E7C8), Color(0xFF2E3E26)), // hijau daun
+    CardPalette(Color(0xFFD6E3EF), Color(0xFF263644)), // biru kabut
+    CardPalette(Color(0xFFF3D8D2), Color(0xFF4A2E2A)), // merah muda tanah
+    CardPalette(Color(0xFFE5DBEF), Color(0xFF383048)), // ungu lavender
+    CardPalette(Color(0xFFF7D9BC), Color(0xFF4A3520)), // jingga senja
+    CardPalette(Color(0xFFCDE8E2), Color(0xFF22443E)), // tosca laut
 )
 
 /** Warna latar kartu sesuai index palet. */
@@ -70,7 +86,7 @@ fun noteCardColor(colorIndex: Int): Color {
 @Composable
 fun NotaKuTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
+    dynamicColor: Boolean = false, // identitas jurnal tetap konsisten; Material You opsional
     content: @Composable () -> Unit,
 ) {
     val colorScheme = when {

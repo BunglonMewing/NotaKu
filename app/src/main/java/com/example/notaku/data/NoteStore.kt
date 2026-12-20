@@ -12,33 +12,13 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
-import kotlinx.serialization.Serializable
 
 /**
- * Penyimpanan lokal sederhana: semua catatan di satu file JSON
- * (`filesDir/notes.json`) dan diekspos sebagai StateFlow.
- * Singleton — diinisialisasi dari [com.example.notaku.NotaKuApp].
+ * Penyimpanan offline: semua catatan di satu file JSON (filesDir/notes.json)
+ * dan diekspos sebagai StateFlow. Tidak ada koneksi cloud sama sekali.
+ * Singleton, diinisialisasi dari [com.example.notaku.NotaKuApp].
  */
 object NoteStore {
-
-    @Serializable
-    private data class PersistedItem(val text: String, val done: Boolean)
-
-    @Serializable
-    private data class PersistedNote(
-        val id: String,
-        val title: String,
-        val body: String,
-        val items: List<PersistedItem>,
-        val kind: String,
-        val colorIndex: Int,
-        val pinned: Boolean,
-        val archived: Boolean,
-        val trashed: Boolean,
-        val tags: List<String>,
-        val createdAt: Long,
-        val updatedAt: Long,
-    )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val json = Json { ignoreUnknownKeys = true }
@@ -47,50 +27,29 @@ object NoteStore {
     private val _notes = MutableStateFlow<List<Note>>(emptyList())
     val notes: StateFlow<List<Note>> = _notes.asStateFlow()
 
-    private val syncHolder = MutableStateFlow(0L)
-    val lastSync: StateFlow<Long> = syncHolder.asStateFlow()
+    /** true setelah file selesai dibaca; dipakai UI untuk membedakan kosong vs loading. */
+    private val _ready = MutableStateFlow(false)
+    val ready: StateFlow<Boolean> = _ready.asStateFlow()
 
     fun init(context: Context) {
         file = File(context.filesDir, "notes.json")
         scope.launch {
             _notes.value = load()
+            _ready.value = true
         }
     }
 
     private suspend fun load(): List<Note> = withContext(Dispatchers.IO) {
         val f = file ?: return@withContext emptyList()
         runCatching {
-            if (f.exists()) {
-                json.decodeFromString<List<PersistedNote>>(f.readText())
-                    .map { p ->
-                        Note(
-                            id = p.id, title = p.title, body = p.body, kind = p.kind,
-                            colorIndex = p.colorIndex, pinned = p.pinned, archived = p.archived,
-                            trashed = p.trashed, tags = p.tags,
-                            createdAt = p.createdAt, updatedAt = p.updatedAt,
-                            items = p.items.map { ChecklistItem(it.text, it.done) },
-                        )
-                    }
-            } else emptyList()
+            if (f.exists()) json.decodeFromString<List<Note>>(f.readText()) else emptyList()
         }.getOrElse { emptyList() }
     }
 
     private suspend fun persist() {
         val f = file ?: return
-        val snapshot = _notes.value.map { n ->
-            PersistedNote(
-                n.id, n.title, n.body, n.items.map { PersistedItem(it.text, it.done) },
-                n.kind, n.colorIndex, n.pinned, n.archived, n.trashed, n.tags,
-                n.createdAt, n.updatedAt,
-            )
-        }
+        val snapshot = _notes.value
         withContext(Dispatchers.IO) { f.writeText(json.encodeToString(snapshot)) }
-    }
-
-    /** Ganti seluruh isi (dipakai pull dari Firestore). */
-    fun replaceAll(newNotes: List<Note>) {
-        _notes.value = newNotes.sortedByDescending { it.updatedAt }
-        scope.launch { persist() }
     }
 
     fun upsert(note: Note) {
@@ -109,9 +68,5 @@ object NoteStore {
     fun update(id: String, transform: (Note) -> Note) {
         _notes.value = _notes.value.map { if (it.id == id) transform(it) else it }
         scope.launch { persist() }
-    }
-
-    fun markSynced() {
-        syncHolder.value = System.currentTimeMillis()
     }
 }

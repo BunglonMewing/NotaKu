@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -12,7 +11,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -32,17 +30,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CloudSync
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ViewList
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
@@ -50,14 +49,14 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SearchBar
-import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.surfaceColorAtElevation
@@ -76,84 +75,106 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.lazy.grid.items as gridItems
-import kotlinx.coroutines.delay
 import com.example.notaku.data.Note
-import com.example.notaku.ui.theme.CardPalettes
 import com.example.notaku.ui.theme.noteCardColor
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Layar daftar catatan. State yang ditangani:
+ * loading (file belum dibaca), kosong per filter, dan isi.
+ */
 @Composable
-fun HomeScreen(
-    viewModel: HomeViewModel,
+fun NotesScreen(
+    viewModel: NotesViewModel,
     onOpenNote: (String) -> Unit,
-    onSync: () -> Unit,
 ) {
     val ui by viewModel.ui.collectAsState()
     val data by viewModel.data.collectAsState()
-    var searchActive by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf<Note?>(null) }
 
-    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 48.dp, start = 20.dp, end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+    Scaffold(
+        floatingActionButton = {
+            AnimatedVisibility(
+                visible = ui.filter != NoteFilter.TRASH,
+                enter = scaleIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy)) + fadeIn(tween(200)),
+                exit = scaleOut() + fadeOut(tween(150)),
             ) {
+                ExtendedFloatingActionButton(
+                    onClick = { onOpenNote("") },
+                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                    text = { Text("Catatan baru") },
+                )
+            }
+        },
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+        ) {
+            Column(modifier = Modifier.padding(top = 16.dp, start = 20.dp, end = 16.dp)) {
                 Text(
                     text = "NotaKu",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                 )
-                Spacer(Modifier.weight(1f))
+                // Penegas identitas offline: data hanya hidup di perangkat ini.
+                Text(
+                    text = "Jurnalmu, tersimpan di perangkat ini",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedTextField(
+                    value = ui.query,
+                    onValueChange = viewModel::setQuery,
+                    placeholder = { Text("Cari catatan…") },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (ui.query.isNotEmpty()) {
+                            IconButton(onClick = { viewModel.setQuery("") }) {
+                                Icon(Icons.Filled.Close, contentDescription = "Bersihkan pencarian")
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(8.dp))
                 IconButton(onClick = { viewModel.toggleLayout() }) {
                     Icon(
                         imageVector = if (ui.gridLayout) Icons.Filled.ViewList else Icons.Filled.GridView,
-                        contentDescription = "Ganti tampilan",
+                        contentDescription = "Ganti tampilan grid atau daftar",
                     )
-                }
-                IconButton(onClick = onSync) {
-                    Icon(Icons.Filled.CloudSync, contentDescription = "Sinkronisasi")
                 }
             }
 
-            SearchBar(
-                inputField = {
-                    SearchBarDefaults.InputField(
-                        query = ui.query,
-                        onQueryChange = viewModel::setQuery,
-                        onSearch = { searchActive = false },
-                        expanded = searchActive,
-                        onExpandedChange = { searchActive = it },
-                        placeholder = { Text("Cari catatan…") },
-                    )
-                },
-                expanded = searchActive,
-                onExpandedChange = { searchActive = it },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            ) {}
-
-            // Chips filter + tag
             LazyRow(
-                modifier = Modifier.padding(top = 8.dp),
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 item {
                     FilterChip(
-                        selected = ui.filter == Filter.ALL && ui.activeTag == null,
-                        onClick = { viewModel.setFilter(Filter.ALL) },
+                        selected = ui.filter == NoteFilter.ALL && ui.activeTag == null,
+                        onClick = { viewModel.setFilter(NoteFilter.ALL) },
                         label = { Text("Semua") },
                     )
                 }
                 item {
                     FilterChip(
-                        selected = ui.filter == Filter.PINNED,
-                        onClick = { viewModel.setFilter(Filter.PINNED) },
-                        label = { Text("📌 Tersemat") },
+                        selected = ui.filter == NoteFilter.PINNED,
+                        onClick = { viewModel.setFilter(NoteFilter.PINNED) },
+                        label = { Text("Tersemat") },
                     )
                 }
                 items(data.tags) { tag ->
@@ -165,87 +186,70 @@ fun HomeScreen(
                 }
                 item {
                     FilterChip(
-                        selected = ui.filter == Filter.ARCHIVE,
-                        onClick = { viewModel.setFilter(Filter.ARCHIVE) },
-                        label = { Text("📦 Arsip") },
+                        selected = ui.filter == NoteFilter.ARCHIVE,
+                        onClick = { viewModel.setFilter(NoteFilter.ARCHIVE) },
+                        label = { Text("Arsip") },
                     )
                 }
                 item {
                     FilterChip(
-                        selected = ui.filter == Filter.TRASH,
-                        onClick = { viewModel.setFilter(Filter.TRASH) },
-                        label = { Text("🗑 Sampah") },
+                        selected = ui.filter == NoteFilter.TRASH,
+                        onClick = { viewModel.setFilter(NoteFilter.TRASH) },
+                        label = { Text("Sampah") },
                     )
                 }
             }
 
-            // Daftar catatan: grid <-> list dengan animasi
-            AnimatedContent(
-                targetState = ui.gridLayout,
-                label = "layout",
-                transitionSpec = {
-                    (slideInVertically(tween(300)) { it / 6 } + fadeIn(tween(300)))
-                        .togetherWith(fadeOut(tween(200)))
-                },
-                modifier = Modifier.fillMaxSize(),
-            ) { grid ->
-                if (data.notes.isEmpty()) {
-                    EmptyState(ui.filter, ui.activeTag != null)
-                } else if (grid) {
-                    LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = 160.dp),
-                        contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 96.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        gridItems(data.notes, key = { it.id }) { note ->
-                            StaggeredNoteCard(
-                                note = note,
-                                inTrash = ui.filter == Filter.TRASH,
-                                compact = true,
-                                onOpen = { onOpenNote(note.id) },
-                                onRestore = { viewModel.restore(note.id) },
-                                onDeleteForever = { confirmDelete = note },
-                            )
+            when {
+                !data.ready -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+                data.notes.isEmpty() -> EmptyState(ui.filter, ui.activeTag != null, ui.query.isNotEmpty())
+                else -> AnimatedContent(
+                    targetState = ui.gridLayout,
+                    label = "layout",
+                    transitionSpec = {
+                        (slideInVertically(tween(300)) { it / 6 } + fadeIn(tween(300)))
+                            .togetherWith(fadeOut(tween(200)))
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                ) { grid ->
+                    if (grid) {
+                        LazyVerticalGrid(
+                            columns = GridCells.Adaptive(minSize = 160.dp),
+                            contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 96.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            gridItems(data.notes, key = { it.id }) { note ->
+                                StaggeredNoteCard(
+                                    note = note,
+                                    inTrash = ui.filter == NoteFilter.TRASH,
+                                    compact = true,
+                                    onOpen = { onOpenNote(note.id) },
+                                    onRestore = { viewModel.restore(note.id) },
+                                    onDeleteForever = { confirmDelete = note },
+                                )
+                            }
                         }
-                    }
-                } else {
-                    LazyColumn(
-                        contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 96.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        items(data.notes, key = { it.id }) { note ->
-                            StaggeredNoteCard(
-                                note = note,
-                                inTrash = ui.filter == Filter.TRASH,
-                                compact = false,
-                                onOpen = { onOpenNote(note.id) },
-                                onRestore = { viewModel.restore(note.id) },
-                                onDeleteForever = { confirmDelete = note },
-                            )
+                    } else {
+                        LazyColumn(
+                            contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 96.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            items(data.notes, key = { it.id }) { note ->
+                                StaggeredNoteCard(
+                                    note = note,
+                                    inTrash = ui.filter == NoteFilter.TRASH,
+                                    compact = false,
+                                    onOpen = { onOpenNote(note.id) },
+                                    onRestore = { viewModel.restore(note.id) },
+                                    onDeleteForever = { confirmDelete = note },
+                                )
+                            }
                         }
                     }
                 }
-            }
-        }
-
-        // FAB muncul dengan animasi skala
-        AnimatedVisibility(
-            visible = ui.filter != Filter.TRASH,
-            enter = scaleIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy)) +
-                fadeIn(tween(200)),
-            exit = scaleOut() + fadeOut(tween(150)),
-            modifier = Modifier.align(Alignment.BottomEnd),
-        ) {
-            Button(
-                onClick = { onOpenNote("") },
-                modifier = Modifier.padding(20.dp).height(56.dp),
-                shape = RoundedCornerShape(18.dp),
-                contentPadding = PaddingValues(horizontal = 20.dp),
-            ) {
-                Icon(Icons.Filled.Add, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("Catatan baru")
             }
         }
     }
@@ -268,7 +272,7 @@ fun HomeScreen(
     }
 }
 
-/** Kartu dengan animasi muncul berurutan (staggered) — tiap kartu punya delay kecil. */
+/** Kartu dengan animasi muncul berurutan: tiap kartu punya delay kecil berbasis id. */
 @Composable
 private fun StaggeredNoteCard(
     note: Note,
@@ -279,10 +283,9 @@ private fun StaggeredNoteCard(
     onDeleteForever: () -> Unit,
 ) {
     var visible by remember { mutableStateOf(false) }
-    // Delay kecil berbasis id agar kartu muncul bergantian, bukan serentak.
     val delayMs = remember(note.id) { (note.id.hashCode() and 0xFFFF) % 150 }
     LaunchedEffect(note.id) {
-        delay(delayMs.toLong())
+        kotlinx.coroutines.delay(delayMs.toLong())
         visible = true
     }
     Box(
@@ -339,7 +342,9 @@ private fun NoteCard(
                 } else {
                     Spacer(Modifier.weight(1f))
                 }
-                if (note.pinned) Icon(Icons.Filled.PushPin, contentDescription = "Tersemat", modifier = Modifier.size(16.dp))
+                if (note.pinned) {
+                    Icon(Icons.Filled.PushPin, contentDescription = "Tersemat", modifier = Modifier.size(16.dp))
+                }
             }
             Spacer(Modifier.height(6.dp))
             if (note.kind == "list") {
@@ -364,7 +369,11 @@ private fun NoteCard(
                     Spacer(Modifier.height(2.dp))
                 }
                 if (note.visibleItems.size > 5) {
-                    Text("+${note.visibleItems.size - 5} lainnya", style = MaterialTheme.typography.labelSmall, modifier = Modifier.alpha(0.6f))
+                    Text(
+                        "+${note.visibleItems.size - 5} lainnya",
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.alpha(0.6f),
+                    )
                 }
             } else if (note.body.isNotBlank()) {
                 Text(
@@ -414,19 +423,20 @@ private fun NoteCard(
 }
 
 @Composable
-private fun EmptyState(filter: Filter, isTag: Boolean) {
+private fun EmptyState(filter: NoteFilter, isTag: Boolean, hasQuery: Boolean) {
     val msg = when {
+        hasQuery -> "Tidak ada catatan yang cocok dengan pencarianmu."
         isTag -> "Tidak ada catatan dengan tag ini."
-        filter == Filter.PINNED -> "Tidak ada catatan tersemat."
-        filter == Filter.ARCHIVE -> "Arsip kosong."
-        filter == Filter.TRASH -> "Sampah kosong."
-        else -> "Belum ada catatan — buat yang pertama!"
+        filter == NoteFilter.PINNED -> "Belum ada catatan tersemat."
+        filter == NoteFilter.ARCHIVE -> "Arsip kosong."
+        filter == NoteFilter.TRASH -> "Sampah kosong."
+        else -> "Belum ada catatan. Tulis yang pertama lewat tombol di bawah."
     }
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("📝", style = MaterialTheme.typography.displaySmall, modifier = Modifier.alpha(0.4f))
             Spacer(Modifier.height(12.dp))
-            Text(msg, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.alpha(0.5f))
+            Text(msg, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.alpha(0.55f))
         }
     }
 }

@@ -5,12 +5,6 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-// Plugin google-services hanya diterapkan jika file konfigurasinya sudah ada,
-// supaya project tetap bisa dibuka dan dijalankan sebelum Firebase disiapkan.
-if (file("google-services.json").exists()) {
-    apply(plugin = "com.google.gms.google-services")
-}
-
 android {
     namespace = "com.example.notaku"
     compileSdk = 35
@@ -53,12 +47,8 @@ dependencies {
     implementation(libs.androidx.compose.animation)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons)
-
-    implementation(platform(libs.firebase.bom))
-    implementation(libs.firebase.firestore.ktx)
-    implementation(libs.kotlinx.coroutines.play.services)
-
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.okhttp)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 }

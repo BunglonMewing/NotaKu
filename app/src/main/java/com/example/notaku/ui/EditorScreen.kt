@@ -36,7 +36,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.PushPin
@@ -47,8 +46,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -58,7 +55,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,13 +67,10 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.notaku.data.ChecklistItem
-import com.example.notaku.data.FirestoreSync
 import com.example.notaku.data.Note
 import com.example.notaku.data.NoteStore
-import com.example.notaku.data.SyncResult
 import com.example.notaku.ui.theme.CardPalettes
 import com.example.notaku.ui.theme.noteCardColor
-import kotlinx.coroutines.launch
 
 @Composable
 fun EditorScreen(noteId: String?, onBack: () -> Unit) {
@@ -93,8 +86,6 @@ fun EditorScreen(noteId: String?, onBack: () -> Unit) {
     var colorIndex by remember(noteId) { mutableStateOf(initial.colorIndex) }
     var pinned by remember(noteId) { mutableStateOf(initial.pinned) }
 
-    val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
     val dark = isSystemInDarkTheme()
 
     fun buildNote(): Note = initial.copy(
@@ -108,25 +99,20 @@ fun EditorScreen(noteId: String?, onBack: () -> Unit) {
         updatedAt = System.currentTimeMillis(),
     )
 
-    fun finish(transform: (Note) -> Note = { it }, message: String? = null) {
+    fun finish(transform: (Note) -> Note = { it }) {
         val n = transform(buildNote())
         if (n.isEmpty) {
-            // Catatan kosong: jangan simpan (hapus jika tadinya sudah ada).
             if (NoteStore.notes.value.any { it.id == n.id }) NoteStore.delete(n.id)
         } else {
             NoteStore.upsert(n)
         }
         onBack()
-        message?.let { /* snackbar tidak sempat tampil setelah onBack; pesan singkat di sini cukup */ }
     }
 
     val bg by animateColorAsState(noteCardColor(colorIndex), label = "editorBg")
 
     Box(modifier = Modifier.fillMaxSize().background(bg)) {
-        Scaffold(
-            containerColor = Color.Transparent,
-            snackbarHost = { SnackbarHost(snackbar) },
-        ) { padding ->
+        Scaffold(containerColor = Color.Transparent) { padding ->
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -134,7 +120,6 @@ fun EditorScreen(noteId: String?, onBack: () -> Unit) {
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp),
             ) {
-                // Baris aksi atas
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { finish() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali")
@@ -148,44 +133,21 @@ fun EditorScreen(noteId: String?, onBack: () -> Unit) {
                             else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
                         )
                     }
-                    IconButton(onClick = {
-                        kind = if (kind == "list") "text" else "list"
-                    }) {
+                    IconButton(onClick = { kind = if (kind == "list") "text" else "list" }) {
                         Icon(
                             imageVector = if (kind == "list") Icons.Filled.Subject else Icons.Filled.FormatListBulleted,
-                            contentDescription = "Ganti mode",
+                            contentDescription = "Ganti mode teks atau checklist",
                             tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                         )
                     }
                     IconButton(onClick = { finish({ it.copy(archived = true) }) }) {
                         Icon(Icons.Filled.Archive, contentDescription = "Arsipkan")
                     }
-                    IconButton(onClick = {
-                        val n = buildNote()
-                        if (n.isEmpty) {
-                            scope.launch { snackbar.showSnackbar("Catatan masih kosong") }
-                        } else {
-                            NoteStore.upsert(n)
-                            scope.launch {
-                                snackbar.showSnackbar("Mengunggah…")
-                                val r = FirestoreSync.pushOne(n)
-                                if (r is SyncResult.Ok) {
-                                    NoteStore.markSynced()
-                                    snackbar.showSnackbar("☁ Terunggah ke Firestore")
-                                } else {
-                                    snackbar.showSnackbar("✗ ${(r as SyncResult.Error).message}")
-                                }
-                            }
-                        }
-                    }) {
-                        Icon(Icons.Filled.CloudUpload, contentDescription = "Upload ke Firestore")
-                    }
                     IconButton(onClick = { finish({ it.copy(trashed = true) }) }) {
                         Icon(Icons.Filled.Delete, contentDescription = "Buang ke sampah")
                     }
                 }
 
-                // Judul
                 TextField(
                     value = title,
                     onValueChange = { title = it },
@@ -195,11 +157,10 @@ fun EditorScreen(noteId: String?, onBack: () -> Unit) {
                     colors = transparentFieldColors(),
                 )
 
-                // Tag
                 TextField(
                     value = tagsText,
                     onValueChange = { tagsText = it },
-                    placeholder = { Text("Tag — pisahkan dengan koma") },
+                    placeholder = { Text("Tag, pisahkan dengan koma") },
                     modifier = Modifier.fillMaxWidth(),
                     textStyle = MaterialTheme.typography.bodyMedium,
                     colors = transparentFieldColors(),
@@ -207,7 +168,6 @@ fun EditorScreen(noteId: String?, onBack: () -> Unit) {
 
                 Spacer(Modifier.height(12.dp))
 
-                // Palet warna dengan animasi skala saat dipilih
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -229,7 +189,6 @@ fun EditorScreen(noteId: String?, onBack: () -> Unit) {
 
                 Spacer(Modifier.height(16.dp))
 
-                // Isi: teks atau checklist, dengan transisi AnimatedContent
                 AnimatedContent(
                     targetState = kind,
                     label = "kind",
@@ -256,7 +215,6 @@ fun EditorScreen(noteId: String?, onBack: () -> Unit) {
             }
         }
 
-        // Baris bawah: statistik + tombol Selesai
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -315,13 +273,11 @@ private fun ColorSwatch(color: Color, selected: Boolean, onClick: () -> Unit) {
     )
 }
 
-/** Editor checklist: tiap item muncul dengan animasi masuk. */
+/** Editor checklist. Fokus pindah ke item baru setelah selesai dikomposisi. */
 @Composable
 private fun ChecklistEditor(items: List<ChecklistItem>, onChange: (List<ChecklistItem>) -> Unit) {
     val newFocus = remember { FocusRequester() }
     var requestFocus by remember { mutableStateOf(false) }
-    // Fokus dipindahkan setelah item baru selesai dikomposisi,
-    // supaya FocusRequester sudah terpasang (menghindari crash).
     LaunchedEffect(items.size, requestFocus) {
         if (requestFocus && items.isNotEmpty()) {
             newFocus.requestFocus()
@@ -332,8 +288,7 @@ private fun ChecklistEditor(items: List<ChecklistItem>, onChange: (List<Checklis
         items.forEachIndexed { index, item ->
             AnimatedVisibility(
                 visible = true,
-                enter = scaleIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy)) +
-                    fadeIn(tween(200)),
+                enter = scaleIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy)) + fadeIn(tween(200)),
                 exit = scaleOut() + fadeOut(tween(120)),
             ) {
                 Row(
